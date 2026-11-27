@@ -1,1 +1,1 @@
-Aplikasi sederhana untuk melaporkan kerusakan pada mesin-mesin percetakan
+Aplikasi sederhana untuk pencatatan Pengolahan AIr Limbah Percetakan LAI
