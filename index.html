@@ -108,6 +108,16 @@ footer{font-size:10px;letter-spacing:.35px;padding:22px}
 .chart-foot{font-size:10px;color:#91a0b3;margin-top:10px}
 @media(max-width:800px){.analytics-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.chart-panel{padding:15px}.status-chart-layout{gap:14px}.donut{width:128px;height:128px}}
+.petugas-stats-panel{margin-bottom:18px}.petugas-stats{display:grid;gap:13px}
+.petugas-stat-row{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(100px,2fr) 42px;gap:12px;align-items:center}
+.petugas-stat-name{font-size:12px;font-weight:750;color:#294764;overflow-wrap:anywhere}
+.petugas-stat-track{height:12px;background:#edf3f9;border-radius:20px;overflow:hidden}
+.petugas-stat-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#2563eb,#06b6d4);min-width:3px}
+.petugas-stat-count{text-align:right;font-size:13px;font-weight:800;color:#173c68;font-variant-numeric:tabular-nums}
+.petugas-stat-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.petugas-stat-pill{background:#f1f6fb;border:1px solid #e1eaf5;border-radius:10px;padding:9px 12px;font-size:11px;color:#60748b}
+.petugas-stat-pill strong{display:block;color:#173c68;font-size:18px}
+@media(max-width:560px){.petugas-stat-row{grid-template-columns:95px minmax(60px,1fr) 30px;gap:8px}.petugas-stat-name{font-size:10px}}
 .petugas-picker{position:relative}
 .petugas-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#fff;border:1px solid #d8e3ee;color:#40546c;padding:12px 13px;font:inherit;font-size:12px;border-radius:11px}
 .petugas-menu{position:absolute;z-index:20;top:calc(100% + 5px);left:0;right:0;background:#fff;border:1px solid #d8e3ee;border-radius:11px;padding:8px;box-shadow:0 12px 28px #173b6020}
@@ -141,6 +151,10 @@ footer{font-size:10px;letter-spacing:.35px;padding:22px}
   <div class="chart-foot">Status mengikuti klasifikasi pH pada aplikasi.</div>
  </section>
 </div>
+<section class="chart-panel petugas-stats-panel">
+ <div class="chart-head"><div><h3>Statistik Petugas Pemeriksa</h3><div class="chart-sub">Jumlah pemeriksaan yang melibatkan setiap petugas</div></div><span class="chart-chip">KINERJA PETUGAS</span></div>
+ <div id="petugasStats"><div class="chart-empty">Statistik petugas akan tampil setelah data tersedia.</div></div>
+</section>
 <div class="panel"><h2>Status Pemeriksaan Terakhir</h2><div id="lastStatus" class="hint">Belum ada pemeriksaan yang dicatat.</div></div>
 <div class="panel"><h2>Riwayat Pemeriksaan Terbaru</h2><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mode</th><th>Kondisi Unit</th><th>pH Akhir</th><th>Status</th><th>Petugas</th></tr></thead><tbody id="recentRows"><tr><td colspan="7">Belum ada data.</td></tr></tbody></table></div></div>
 </section>
@@ -265,7 +279,22 @@ function renderAnalytics(sorted){
  donutBox.innerHTML=`<div class="status-chart-layout"><div class="donut" style="background:conic-gradient(#10b981 0deg ${safeDeg}deg,#f43f5e ${safeDeg}deg ${safeDeg+acidDeg}deg,#f59e0b ${safeDeg+acidDeg}deg 360deg)"><div class="donut-center"><strong>${total}</strong><span>PEMERIKSAAN</span></div></div><div class="chart-legend"><div class="legend-row"><i class="legend-dot" style="background:#10b981"></i>Rentang pH 6–9<strong>${safe}</strong></div><div class="legend-row"><i class="legend-dot" style="background:#f43f5e"></i>Asam di bawah 6<strong>${acidic}</strong></div><div class="legend-row"><i class="legend-dot" style="background:#f59e0b"></i>Basa di atas 9<strong>${alkaline}</strong></div></div></div>`;
 }
 
-function renderDashboard(){const sorted=[...records].sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||''));renderAnalytics(sorted);const safe=records.filter(r=>Number(r.ph)>=6&&Number(r.ph)<=9).length;$('mTotal').textContent=records.length;$('mSafe').textContent=safe;$('mAlert').textContent=records.length-safe;const last=sorted[0];$('mLast').textContent=last?Number(last.ph).toFixed(2):'—';$('mLastDate').textContent=last?`${fmtDate(last.tanggal)} · ${fmtTime(last.jam)}`:'Belum ada data';$('lastStatus').innerHTML=last?`${statusHTML(last.ph)} <b style="margin-left:8px">pH ${Number(last.ph).toFixed(2)}</b><p class="hint">${classify(Number(last.ph)).desc}</p>`:'Belum ada pemeriksaan yang dicatat.';$('recentRows').innerHTML=sorted.slice(0,8).map(r=>`<tr><td>${fmtDate(r.tanggal)}</td><td>${fmtTime(r.jam)}</td><td>${r.mode||''}</td><td>${r.kondisi||''}</td><td><b>${Number(r.ph).toFixed(2)}</b></td><td>${statusHTML(r.ph)}</td><td>${esc(r.petugas)}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada data.</td></tr>'}
+function renderPetugasStats(data){
+ const box=$('petugasStats'),counts=new Map();
+ data.forEach(r=>{const names=String(r.petugas||'').split(',').map(n=>n.trim()).filter(Boolean);[...new Set(names)].forEach(name=>counts.set(name,(counts.get(name)||0)+1));});
+ const ranking=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'id'));
+ if(!ranking.length){box.innerHTML='<div class="chart-empty">Belum ada data petugas. Pilih nama petugas saat menyimpan pemeriksaan.</div>';return;}
+ const max=ranking[0][1],totalAssignments=ranking.reduce((sum,item)=>sum+item[1],0);
+ box.innerHTML=`<div class="petugas-stat-summary">
+ <div class="petugas-stat-pill"><strong>${ranking.length}</strong>Petugas tercatat</div>
+ <div class="petugas-stat-pill"><strong>${totalAssignments}</strong>Total keterlibatan petugas</div>
+ <div class="petugas-stat-pill"><strong>${ranking[0][1]}</strong>Pemeriksaan terbanyak · ${esc(ranking[0][0])}</div>
+ </div><div class="petugas-stats">${ranking.map(([name,count])=>`<div class="petugas-stat-row">
+ <div class="petugas-stat-name" title="${esc(name)}">${esc(name)}</div>
+ <div class="petugas-stat-track"><div class="petugas-stat-fill" style="width:${Math.max(2,count/max*100)}%"></div></div>
+ <div class="petugas-stat-count">${count}</div></div>`).join('')}</div>`;
+}
+function renderDashboard(){const sorted=[...records].sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||''));renderAnalytics(sorted);renderPetugasStats(records);const safe=records.filter(r=>Number(r.ph)>=6&&Number(r.ph)<=9).length;$('mTotal').textContent=records.length;$('mSafe').textContent=safe;$('mAlert').textContent=records.length-safe;const last=sorted[0];$('mLast').textContent=last?Number(last.ph).toFixed(2):'—';$('mLastDate').textContent=last?`${fmtDate(last.tanggal)} · ${fmtTime(last.jam)}`:'Belum ada data';$('lastStatus').innerHTML=last?`${statusHTML(last.ph)} <b style="margin-left:8px">pH ${Number(last.ph).toFixed(2)}</b><p class="hint">${classify(Number(last.ph)).desc}</p>`:'Belum ada pemeriksaan yang dicatat.';$('recentRows').innerHTML=sorted.slice(0,8).map(r=>`<tr><td>${fmtDate(r.tanggal)}</td><td>${fmtTime(r.jam)}</td><td>${r.mode||''}</td><td>${r.kondisi||''}</td><td><b>${Number(r.ph).toFixed(2)}</b></td><td>${statusHTML(r.ph)}</td><td>${esc(r.petugas)}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada data.</td></tr>'}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderHistory(){const date=$('filterDate').value,name=$('filterName').value.toLowerCase();const list=records.filter(r=>(!date||r.tanggal===date)&&(!name||String(r.petugas).toLowerCase().includes(name))).sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||''));$('historyRows').innerHTML=list.map(r=>`<tr><td>${esc(r.id)}</td><td>${fmtDate(r.tanggal)}</td><td>${esc(fmtTime(r.jam))}</td><td>${esc(r.mode)}</td><td>${esc(r.kondisi)}</td><td><b>${Number(r.ph).toFixed(2)}</b></td><td>${statusHTML(r.ph)}</td><td>${esc(r.petugas)}</td><td>${esc(r.catatan)}</td></tr>`).join('')||'<tr><td colspan="9">Tidak ada data sesuai filter.</td></tr>'}
 async function loadData(){if(!configured()){records=JSON.parse(localStorage.getItem('lai_ipal_demo')||'[]');renderDashboard();return}try{const r=await api('list');records=r.data||[];renderDashboard();renderHistory()}catch(e){$('saveMsg').textContent='Koneksi gagal: '+e.message}}
