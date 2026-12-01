@@ -108,6 +108,14 @@ footer{font-size:10px;letter-spacing:.35px;padding:22px}
 .chart-foot{font-size:10px;color:#91a0b3;margin-top:10px}
 @media(max-width:800px){.analytics-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.chart-panel{padding:15px}.status-chart-layout{gap:14px}.donut{width:128px;height:128px}}
+.petugas-picker{position:relative}
+.petugas-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#fff;border:1px solid #d8e3ee;color:#40546c;padding:12px 13px;font:inherit;font-size:12px;border-radius:11px}
+.petugas-menu{position:absolute;z-index:20;top:calc(100% + 5px);left:0;right:0;background:#fff;border:1px solid #d8e3ee;border-radius:11px;padding:8px;box-shadow:0 12px 28px #173b6020}
+.petugas-menu label{display:flex;align-items:center;gap:9px;padding:9px 8px;margin:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;color:#29435e}
+.petugas-menu label:hover{background:#f1f7ff}
+.petugas-menu input{width:16px;height:16px;accent-color:#2563eb}
+#petugasHint{margin-top:6px}
+
 
 </style></head>
 <body>
@@ -145,7 +153,19 @@ footer{font-size:10px;letter-spacing:.35px;padding:22px}
 <div class="field"><label for="mode">Mode Operasi</label><select id="mode"><option>Auto</option><option>Manual</option></select></div>
 <div class="field"><label for="kondisi">Kondisi Unit</label><select id="kondisi"><option>Normal</option><option>Beroperasi dengan catatan</option><option>Alarm / Gangguan</option><option>Perawatan</option><option>Offline</option></select></div>
 <div class="field"><label for="ph">Hasil Akhir (pH)</label><input id="ph" type="number" min="0" max="14" step="0.01" placeholder="Contoh: 7.20" required></div>
-<div class="field"><label for="petugas">Nama Petugas</label><input id="petugas" maxlength="100" placeholder="Nama petugas pemeriksa" required></div>
+<div class="field"><label>Nama Petugas / Tim Pemeriksa</label>
+<div class="petugas-picker" id="petugasPicker">
+  <button type="button" class="petugas-toggle" id="petugasToggle" aria-expanded="false">Pilih petugas pemeriksa <span>▾</span></button>
+  <div class="petugas-menu" id="petugasMenu" hidden>
+    <label><input type="checkbox" name="petugasPilihan" value="Agus Purwanto"> Agus Purwanto</label>
+    <label><input type="checkbox" name="petugasPilihan" value="Hendra"> Hendra</label>
+    <label><input type="checkbox" name="petugasPilihan" value="Fitroh"> Fitroh</label>
+    <label><input type="checkbox" name="petugasPilihan" value="Julio"> Julio</label>
+    <label><input type="checkbox" name="petugasPilihan" value="Timur"> Timur</label>
+  </div>
+  <input type="hidden" id="petugas" value="">
+  <div class="hint" id="petugasHint">Dapat memilih lebih dari satu petugas.</div>
+</div></div>
 <div class="field wide"><label for="catatan">Catatan Pemeriksaan (opsional)</label><input id="catatan" maxlength="500" placeholder="Contoh: hasil ukur outlet akhir / kondisi alat ukur"></div>
 </div><div id="phPreview" class="resultbox"><strong>Menunggu nilai pH</strong><p>Masukkan hasil pengukuran untuk melihat klasifikasi.</p></div>
 <div class="actions"><button class="primary" type="submit" id="saveBtn">Simpan Pemeriksaan</button><button class="secondary" type="reset">Bersihkan Form</button><span class="hint" id="saveMsg">Data disimpan ke Google Spreadsheet setelah koneksi diatur.</span></div></form></div>
@@ -189,7 +209,12 @@ $('ph').addEventListener('input',preview);setNow();
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['dashboard','input','history','standard'].forEach(p=>$(p).hidden=p!==b.dataset.page);if(b.dataset.page==='history')renderHistory()}));
 function configured(){return API_URL.startsWith('https://script.google.com/')&&!API_KEY.startsWith('GANTI_')}
 async function api(action,data={}){if(!configured())throw new Error('URL Web App atau API Key belum diatur pada file HTML.');const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,key:API_KEY,...data})});const j=await res.json();if(!j.ok)throw new Error(j.message||'Permintaan gagal');return j}
-$('entryForm').addEventListener('submit',async e=>{e.preventDefault();const v=Number($('ph').value);if(!Number.isFinite(v)||v<0||v>14){alert('Nilai pH harus berada pada rentang 0 sampai 14.');return}const data={tanggal:$('tanggal').value,jam:$('jam').value,mode:$('mode').value,kondisi:$('kondisi').value,ph:v,petugas:$('petugas').value.trim(),catatan:$('catatan').value.trim()};if(!data.petugas){alert('Nama petugas wajib diisi.');return}const btn=$('saveBtn');btn.disabled=true;btn.textContent='Menyimpan...';try{await api('save',data);$('saveMsg').textContent='Data berhasil disimpan ke Google Spreadsheet.';$('entryForm').reset();setNow();preview();await loadData();alert('Pemeriksaan berhasil disimpan.')}catch(err){$('saveMsg').textContent=err.message;alert(err.message)}finally{btn.disabled=false;btn.textContent='Simpan Pemeriksaan'}});
+function updatePetugasSelection(){const selected=[...document.querySelectorAll('input[name="petugasPilihan"]:checked')].map(x=>x.value);$('petugas').value=selected.join(', ');$('petugasToggle').innerHTML=selected.length?`${selected.join(', ')} <span>▾</span>`:'Pilih petugas pemeriksa <span>▾</span>';$('petugasHint').textContent=selected.length?`${selected.length} petugas dipilih.`:'Dapat memilih lebih dari satu petugas.'}
+$('petugasToggle').addEventListener('click',()=>{const menu=$('petugasMenu');menu.hidden=!menu.hidden;$('petugasToggle').setAttribute('aria-expanded',String(!menu.hidden))});
+document.querySelectorAll('input[name="petugasPilihan"]').forEach(x=>x.addEventListener('change',updatePetugasSelection));
+document.addEventListener('click',e=>{if(!$('petugasPicker').contains(e.target)){$('petugasMenu').hidden=true;$('petugasToggle').setAttribute('aria-expanded','false')}});
+$('entryForm').addEventListener('reset',()=>{setTimeout(()=>{document.querySelectorAll('input[name="petugasPilihan"]').forEach(x=>x.checked=false);updatePetugasSelection();$('petugasMenu').hidden=true;$('petugasToggle').setAttribute('aria-expanded','false')},0)});
+$('entryForm').addEventListener('submit',async e=>{e.preventDefault();const v=Number($('ph').value);if(!Number.isFinite(v)||v<0||v>14){alert('Nilai pH harus berada pada rentang 0 sampai 14.');return}updatePetugasSelection();const data={tanggal:$('tanggal').value,jam:$('jam').value,mode:$('mode').value,kondisi:$('kondisi').value,ph:v,petugas:$('petugas').value.trim(),catatan:$('catatan').value.trim()};if(!data.petugas){alert('Pilih minimal satu nama petugas pemeriksa.');return}const btn=$('saveBtn');btn.disabled=true;btn.textContent='Menyimpan...';try{await api('save',data);$('saveMsg').textContent='Data berhasil disimpan ke Google Spreadsheet.';$('entryForm').reset();setNow();preview();await loadData();alert('Pemeriksaan berhasil disimpan.')}catch(err){$('saveMsg').textContent=err.message;alert(err.message)}finally{btn.disabled=false;btn.textContent='Simpan Pemeriksaan'}});
 function fmtDate(s){
   if(!s)return'—';
   // Handle ISO strings and Google Sheets date values without UTC date shifts.
